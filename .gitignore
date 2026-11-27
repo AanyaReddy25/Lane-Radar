@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environment
+venv/
+.venv/
+
+# Model files
+*.pt
+*.pth
+*.onnx
+
+# Dataset files
+*.zip
+datasets/
+data/raw/
+
+# Temporary files
+*.tmp
+*.log
+
+# Jupyter
+.ipynb_checkpoints/
+
+# VS Code
+.vscode/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
