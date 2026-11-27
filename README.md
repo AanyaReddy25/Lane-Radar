@@ -149,6 +149,73 @@ Evaluation results are saved in the `results/` directory.
 The model can be changed using the `--model` argument without modifying the source code.
 
 
+## Milestone 2 – Working Prototype, First Improvement and Alpha Demo
+
+### Project Overview
+
+For Milestone 2, I started turning Lane Radar into a working prototype. The main aim was to build a system that can identify people and shopping trolleys in a supermarket image, analyze the queue, and provide an estimated checkout waiting time.
+
+I focused on connecting the different parts of the project so that they work together as one system instead of testing each model separately.
+
+### Features Implemented
+
+The current prototype includes the following features:
+
+- **Person Detection:** Uses YOLO11n to identify and count people in a supermarket image.
+- **Trolley Detection:** Uses a custom-trained YOLO model to detect shopping trolleys.
+- **Queue Analysis:** Combines the detection results to calculate the queue length and classify it as a short, medium, or long queue.
+- **Waiting Time Estimation:** Estimates the waiting time using an average checkout time of 2.5 minutes per person.
+- **Image Annotation:** Draws bounding boxes around detected people and trolleys and saves the resulting image for review.
+
+### Model Development
+
+Along with person detection, I trained a custom YOLO model to identify shopping trolleys. The model was trained using a trolley dataset and evaluated on a separate test set.
+
+The test results were:
+
+- Precision: 91.20%
+- Recall: 82.14%
+- mAP50: 91.54%
+- mAP50-95: 71.92%
+- Inference time: 5.5 ms per image
+
+These results show that the custom model can identify shopping trolleys reasonably well on the test dataset.
+
+### How to Run the Prototype
+
+1. Clone the repository:
+
+   `git clone https://github.com/AanyaReddy25/Lane-Radar.git`
+
+2. Open the project folder:
+
+   `cd Lane-Radar`
+
+3. Install the required libraries:
+
+   `pip install -r requirements.txt`
+
+4. Run the prototype:
+
+   `python -m milestone2.main`
+
+5. When prompted, provide the path to a supermarket image for analysis.
+
+The program will detect people and trolleys, analyze the queue, estimate the waiting time, and save an annotated output image inside `milestone2/results/`.
+
+### Current Limitations and Future Improvements
+
+There are still a few parts of the project that need further development.
+
+- Trolley fullness classification (light, half-filled, and full) is not yet integrated into the working prototype.
+- Initial experiments with grocery item detection were not successful, so this feature needs further work.
+- The waiting time is currently calculated using an assumed average of 2.5 minutes per person. It will need to be tested against actual checkout data to improve its accuracy.
+- The current prototype runs through the Python terminal. A user-friendly interface is still planned.
+
+### Milestone 2 Status
+
+The current version provides a working foundation for Lane Radar by connecting person detection, trolley detection, queue analysis, and waiting time estimation. The next stage will focus on improving the accuracy of the predictions, completing the remaining features, and making the system easier for supermarket users to interact with.
+
 
 
 
