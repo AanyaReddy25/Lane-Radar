@@ -1,174 +1,373 @@
-
 # Lane Radar
 ## Smart Queue and Checkout Time Estimation
 
 ## 1. Project Overview
 
-Lane Radar is a computer vision project designed to estimate the number of people waiting at supermarket checkout lanes. The estimated queue length can help customers identify less crowded checkout lanes and support future checkout-time estimation.
+Lane Radar is a computer vision project designed to analyze supermarket checkout queues and estimate how long customers may need to wait before reaching the checkout counter.
 
-The project evaluates pretrained object detection models to identify people in supermarket checkout images.
+The main idea is to help customers identify less crowded checkout lanes by detecting people and shopping trolleys and using this information to estimate queue length and waiting time.
 
-## 2. Evaluation Methodology
+During Milestone 1, I focused on evaluating pretrained object detection models to identify people in supermarket checkout images. For Milestone 2, I moved towards building a working prototype by connecting person detection, trolley detection, queue analysis, and waiting time estimation.
 
-### 2.1 Objective
+The current prototype takes a supermarket image as input and produces an analysis of the detected people, trolleys, queue status, and estimated waiting time.
 
-The objective of the evaluation is to identify a suitable pretrained object detection model for counting people in supermarket checkout images. A good model should provide accurate person counts, low counting error, reliable performance in crowded scenes, and reasonable inference speed.
+## 2. Approach
 
-### 2.2 Dataset
+### 2.1 Overall Approach
 
-The evaluation dataset contains 20 images depicting supermarket checkout lanes and queue scenes. Each image has a manually assigned ground-truth count of people.
+I divided the development of Lane Radar into smaller parts so that each component could be developed and tested separately before connecting everything into one system.
 
-The dataset includes a variety of scenes, such as:
-- Images with relatively few people.
-- Moderately crowded checkout lanes.
-- Dense queues with overlapping people.
-- Images with partially visible people.
-- Images with background people and different image qualities.
+The main components are:
 
-The dataset is stored in `data/eval_dataset.csv`, which contains image paths and actual person counts.
+1. Person Detection
+2. Trolley Detection
+3. Queue Analysis
+4. Waiting Time Estimation
+5. Result Visualization
 
-### 2.3 Models Evaluated
+The system uses computer vision models to identify people and shopping trolleys in an image. The detection results are then passed to the queue analysis and time estimation modules.
 
-Three pretrained object detection models were evaluated:
-1. YOLOv8n
-2. YOLO11n
-3. Faster R-CNN ResNet50 FPN
+### 2.2 Person Detection
 
-All models were evaluated using the same 20 images and the same ground-truth counts. Person detections were used for counting. For YOLO models, the confidence threshold was 0.25. For Faster R-CNN, the confidence threshold was 0.50.
+For person detection, I evaluated three pretrained object detection models:
 
-### 2.4 Metrics and Scoring
+- YOLOv8n
+- YOLO11n
+- Faster R-CNN ResNet50 FPN
 
-The following metrics were used:
+All three models were tested using the same 20 supermarket checkout images with manually assigned ground-truth people counts.
 
-**Mean Absolute Error (MAE):**
-MAE measures the average absolute difference between predicted and actual people counts. It is the primary metric because it directly represents the average counting error in people. Lower MAE is better.
+YOLO11n was selected for the current prototype because it achieved the lowest MAE and RMSE among the three models, along with the fastest average inference time.
 
-**Root Mean Squared Error (RMSE):**
-RMSE penalizes larger counting errors more heavily. It helps identify models that make occasional substantial mistakes. Lower RMSE is better.
+The selected model is used to detect and count people in the input image.
 
-**Exact Match Accuracy:**
-This measures the percentage of images where the predicted count exactly matches the ground-truth count.
+### 2.3 Trolley Detection
 
-**Within ±1 Accuracy:**
-This measures the percentage of images where the predicted count differs from the ground truth by no more than one person.
+I also developed a custom YOLO model to detect shopping trolleys.
 
-**Average Inference Time:**
-This measures the average time taken to process an image. Lower inference time is desirable for a real-time checkout application.
+The model was trained using a trolley dataset containing 2,793 images and 3,571 trolley bounding boxes. The dataset was divided into training, validation, and testing sets.
 
-The primary selection criterion is MAE, followed by RMSE and inference speed. Exact match and within ±1 accuracy are used as additional indicators of counting reliability.
+The model was evaluated on 280 test images containing 364 trolley instances.
 
-### 2.5 Target Performance
+The test results were:
 
-The initial target is to achieve an MAE of 2 people or fewer per image, with a longer-term objective of improving within ±1 accuracy to at least 70%.
+| Metric | Result |
+|---|---:|
+| Precision | 91.20% |
+| Recall | 82.14% |
+| mAP50 | 91.54% |
+| mAP50-95 | 71.92% |
+| Inference time | 5.5 ms per image |
 
-These targets are project goals and are not assumed to have been achieved by the current models.
+These results show that the custom model can detect shopping trolleys in the test images. The trained model is saved in `milestone2/models/trolley_model.pt` and is used by the current prototype.
 
-#### Evaluation Method
+### 2.4 Queue Analysis
 
-### 1. What Good Performance Means
+After detecting people and trolleys, the system passes the detection results to the queue analysis module.
 
-For Lane Radar, good performance means that the system can count the number of people waiting in a supermarket checkout lane as accurately as possible. The predicted count should be close to the actual number of people so that customers can choose a lane with a shorter queue and save time.
+The current implementation uses the number of detected people to determine the queue length and classify the queue.
 
-### 2. Evaluation Metrics
+The queue categories are:
 
-To check how well the models perform, I use four evaluation metrics: Mean Absolute Error (MAE), Root Mean Squared Error (RMSE), Exact Match Accuracy, and Within ±1 Accuracy.
+- No Queue: 0 people
+- Short Queue: 1–3 people
+- Medium Queue: 4–6 people
+- Long Queue: More than 6 people
 
-MAE measures the average difference between the actual number of people and the predicted number. It is useful because it shows how many people the model is usually off by. RMSE is similar to MAE, but it gives more importance to larger errors. This helps identify cases where the model makes a significantly incorrect prediction.
+The number of detected trolleys is also included in the analysis. Trolley fullness is not yet used in the queue calculation.
 
-Exact Match Accuracy measures how often the model predicts the exact number of people in an image. Within ±1 Accuracy checks how often the prediction is either the exact count or differs by only one person. These metrics are useful because even a small counting error can affect the queue time estimation.
+### 2.5 Waiting Time Estimation
 
-### 3. How the Outputs Are Scored
+The current prototype estimates waiting time using an assumed average checkout time of 2.5 minutes per person.
 
-The models are evaluated by comparing their predicted people counts with the actual counts manually assigned to each image. The actual count is used as the reference value. For every image, the model predicts the number of people present, and the difference between the prediction and the actual count is calculated.
+The calculation is:
 
-The results are then used to calculate the evaluation metrics. I use the same evaluation dataset for YOLOv8n, YOLO11n, and Faster R-CNN so that their performance can be compared fairly. No AI judge or human scoring system is used during the evaluation. The scores are calculated directly using Python.
+Estimated Waiting Time = Number of People × 2.5 minutes
 
-### 4. Evaluation Dataset
+For example, if the system detects 7 people, the estimated waiting time is:
 
-The evaluation dataset contains 20 images of supermarket checkout queues. The images are stored in the `data/eval_images` folder, and their actual people counts are recorded in `data/eval_dataset.csv`.
+7 × 2.5 = 17.5 minutes
 
-The dataset includes different queue sizes and situations where people may be close together or partially hidden behind other people. These cases can make people detection more difficult. The dataset is used to test how well the models work under different queue conditions.
+This is a basic estimation method used for the current prototype. The average checkout time has not yet been validated using real supermarket checkout data.
 
-Although the dataset is small, it provides a starting point for comparing the three models. In the future, more images from different supermarket environments can be added to improve the evaluation.
+### 2.6 Development and Testing
 
-### 5. Target Score
+The prototype was developed using Python and the YOLO object detection framework.
 
-By the final submission, I aim to achieve an MAE of 2.0 or lower and a Within ±1 Accuracy of at least 60%. I also aim to improve the Exact Match Accuracy to 25% or higher. These targets will help me understand whether the models are improving and which model is more suitable for Lane Radar.
+The different components are organized into separate Python files inside the `milestone2` folder. This makes the project easier to understand, test, and improve.
 
-The main goal is to select a model that provides reliable people counts and can be used as a starting point for estimating supermarket checkout waiting times.
+The main prototype is executed through `main.py`, which connects the detection, queue analysis, and time estimation modules.
 
-## 3. Model Evaluation Results
+## 3. System Architecture
 
-| Model | MAE | RMSE | Exact Match (%) | Within ±1 (%) | Average Inference Time (s) | Cost per 1,000 Requests |
-|---|---:|---:|---:|---:|---:|---:|
-| YOLOv8n | 2.60 | 3.421 | 20.0 | 45.0 | 0.3191 | $0 estimated API cost |
-| YOLO11n | 2.40 | 2.966 | 15.0 | 30.0 | 0.1209 | $0 estimated API cost |
-| Faster R-CNN ResNet50 FPN | 7.45 | 9.521 | 5.0 | 20.0 | 0.1664 | $0 estimated API cost |
+### 3.1 Architecture Overview
 
-### 3.1 Model Selection
+Lane Radar follows a modular architecture in which each component performs a specific task.
 
-YOLO11n was selected as the preferred model for the current Lane Radar prototype.
+The system starts with a supermarket image as input. The image is passed to the person detection and trolley detection models. Their outputs are then used by the queue analysis and waiting time estimation modules.
 
-It achieved the lowest MAE of 2.40 people and the lowest RMSE of 2.966 among the evaluated models. It also demonstrated a relatively low average inference time of 0.1209 seconds per image.
+Finally, the system displays the results and saves an annotated image.
 
-Although YOLOv8n achieved better exact match and within ±1 accuracy, YOLO11n had lower overall counting error. Faster R-CNN performed less effectively on this dataset, with a substantially higher MAE of 7.45.
+### 3.2 System Workflow
 
-YOLO11n is therefore selected based on its balance of average counting error and processing speed. Its performance remains preliminary because the evaluation dataset contains only 20 images.
+The current workflow is:
 
-### 3.2 Estimated Cost
+1. The user provides a supermarket checkout image.
+2. The system checks whether the image path is valid and reads the image.
+3. YOLO11n detects and counts the people in the image.
+4. The custom-trained YOLO model detects shopping trolleys.
+5. The queue analysis module combines the detection results and determines the queue length and status.
+6. The waiting time estimation module calculates the estimated waiting time.
+7. The system draws bounding boxes around detected people and trolleys.
+8. The final analysis is displayed, and the annotated image is saved.
 
-The evaluated models are pretrained open-weight models run locally in Google Colab. No paid model API was used.
+### 3.3 Architecture Diagram
 
-Estimated model API cost per 1,000 images: $0.
+```text
+             Supermarket Image
+                     |
+                     v
+              Image Input
+                     |
+                     v
+              Image Validation
+                     |
+             +-------+-------+
+             |               |
+             v               v
+       Person Detection   Trolley Detection
+          YOLO11n          Custom YOLO Model
+             |               |
+             v               v
+       People Count      Trolley Count
+             |               |
+             +-------+-------+
+                     |
+                     v
+               Queue Analysis
+                     |
+                     v
+              Queue Status
+                     |
+                     v
+           Waiting Time Estimation
+                     |
+                     v
+              Final Results
+                     |
+             +-------+-------+
+             |               |
+             v               v
+        Result Display   Annotated Image
+                         (Saved Output)
+```
 
-This estimate excludes Google Colab, GPU, cloud infrastructure, storage, and other compute-related expenses. Actual deployment costs may vary.
+### 3.4 Technology Stack
 
-## 4. Iteration Log
+| Component | Technology |
+|---|---|
+| Programming Language | Python |
+| Person Detection | YOLO11n |
+| Trolley Detection | Custom-trained YOLO model |
+| Image Processing | OpenCV |
+| Model Framework | Ultralytics YOLO |
+| Data Handling | Python |
+| Development Environment | VS Code and Google Colab |
 
-| Date | What Changed | Score | What I Learned |
+### 3.5 Error Handling and Limitations
+
+The prototype includes basic input validation to check whether the provided image path exists and whether the image can be read before processing.
+
+There are also some limitations in the current architecture:
+
+- Trolley fullness classification is not yet connected to the main system.
+- Grocery item detection is not currently part of the working pipeline.
+- Waiting time is based on an assumed average checkout time rather than actual checkout measurements.
+- The current prototype runs through the Python terminal and does not yet have a graphical user interface.
+
+These areas can be improved in the next development stage.
+
+## 4. Evaluation Methodology and Results
+
+### 4.1 Person Detection Evaluation Dataset
+
+The person detection evaluation dataset contains 20 images of supermarket checkout lanes and queue scenes.
+
+Each image has a manually assigned ground-truth count of people. The dataset includes different queue sizes, partially visible people, overlapping people, and crowded scenes.
+
+The dataset is stored in:
+
+- `data/eval_images/`
+- `data/eval_dataset.csv`
+
+The CSV file contains the image paths and actual people counts.
+
+### 4.2 Evaluation Metrics
+
+The following metrics were used to evaluate the person detection models:
+
+**Mean Absolute Error (MAE)**
+
+MAE measures the average absolute difference between the predicted and actual people counts. A lower MAE indicates more accurate counting.
+
+**Root Mean Squared Error (RMSE)**
+
+RMSE gives more importance to larger counting errors. It helps identify models that occasionally make substantial mistakes.
+
+**Exact Match Accuracy**
+
+This measures the percentage of images where the predicted people count exactly matches the actual count.
+
+**Within ±1 Accuracy**
+
+This measures the percentage of images where the predicted count differs from the actual count by no more than one person.
+
+**Average Inference Time**
+
+This measures the average time taken by a model to process one image.
+
+### 4.3 Person Detection Model Comparison
+
+All three models were evaluated using the same 20 images.
+
+| Model | MAE | RMSE | Exact Match (%) | Within ±1 (%) | Inference Time (s) |
+|---|---:|---:|---:|---:|---:|
+| YOLOv8n | 2.60 | 3.421 | 20.0 | 45.0 | 0.3191 |
+| YOLO11n | 2.40 | 2.966 | 15.0 | 30.0 | 0.1209 |
+| Faster R-CNN ResNet50 FPN | 7.45 | 9.521 | 5.0 | 20.0 | 0.1664 |
+
+### 4.4 Model Selection
+
+YOLO11n was selected for the current prototype.
+
+It achieved the lowest MAE of 2.40 and the lowest RMSE of 2.966. It also had the fastest average inference time of 0.1209 seconds per image.
+
+YOLOv8n performed better in exact match accuracy and within ±1 accuracy. However, YOLO11n had lower average counting error and faster processing speed.
+
+Based on these results, YOLO11n was selected as a suitable starting point for the person detection component.
+
+The results are preliminary because the evaluation dataset contains only 20 images.
+
+### 4.5 Trolley Detection Evaluation
+
+The custom trolley detection model was tested on a separate test set containing 280 images and 364 trolley instances.
+
+| Metric | Result |
+|---|---:|
+| Test Images | 280 |
+| Trolley Instances | 364 |
+| Precision | 91.20% |
+| Recall | 82.14% |
+| mAP50 | 91.54% |
+| mAP50-95 | 71.92% |
+| Inference Time | 5.5 ms per image |
+
+The model achieved a precision of 91.20% and mAP50 of 91.54%. This indicates that it performed well at identifying trolleys in the test dataset.
+
+However, the recall of 82.14% shows that some trolley instances were still missed.
+
+### 4.6 Working Prototype Output
+
+The current prototype connects the person detection, trolley detection, queue analysis, and waiting time estimation modules.
+
+During testing, the system successfully processed a supermarket image and produced the following example output:
+
+```text
+========== FINAL RESULTS ==========
+
+People detected: 7
+Trolleys detected: 2
+Queue length: 7
+Queue status: Long Queue
+
+Trolley Fullness: Not yet estimated
+
+Estimated waiting time: 17.5 minutes
+Estimation basis: 2.5 minutes per person
+
+Lane Radar Analysis Complete!
+```
+
+The system also generates an annotated image with bounding boxes around detected people and shopping trolleys.
+
+The output image is saved in:
+
+`milestone2/results/lane_radar_result.jpg`
+
+This demonstrates that the main components are connected and working together in the current prototype.
+
+### 4.7 First Improvement and Iteration
+
+One area investigated during Milestone 2 was the confidence threshold used during trolley detection.
+
+The default confidence threshold was 0.25. A higher threshold of 0.50 was also tested on a sample image to observe its effect on detections.
+
+In that sample, increasing the threshold removed a false-positive detection. However, this test was limited to an individual image and does not establish that the higher threshold improves overall performance.
+
+A proper before-and-after evaluation on the same test dataset is still needed to measure its effect on precision, recall, and detection accuracy.
+
+Therefore, no overall measured improvement is claimed at this stage.
+
+### 4.8 Additional Experiments
+
+An initial experiment was also conducted to explore grocery item detection using a pretrained YOLO11n model.
+
+However, the model did not successfully detect grocery objects in the tested trolley images. This experiment showed that a general pretrained model may not be sufficient for identifying grocery items in this particular setting.
+
+Grocery item detection and trolley fullness classification remain areas for further development.
+
+### 4.9 Evaluation Limitations
+
+The current evaluation has some limitations:
+
+- The person detection evaluation dataset contains only 20 images.
+- The person detection models were evaluated on supermarket images that may not represent every real checkout environment.
+- The trolley detection model was evaluated on a separate dataset, so its metrics should not be directly compared with the person counting metrics.
+- The waiting time estimation uses an assumed average of 2.5 minutes per person.
+- The confidence threshold experiment has not yet been evaluated across the complete test dataset.
+- Real-world testing with actual supermarket checkout data has not yet been performed.
+
+## 5. Iteration Log
+
+| Date | What Changed | Result | What I Learned |
 |---|---|---|---|
-| 2026-11-05 | Baseline evaluation of YOLOv8n, YOLO11n, and Faster R-CNN using the same 20-image evaluation dataset. | YOLO11n MAE: 2.40, RMSE: 2.966 | YOLO11n achieved the lowest MAE and RMSE. Crowded and overlapping scenes caused larger counting errors. |
+| 2026-11-05 | Evaluated YOLOv8n, YOLO11n, and Faster R-CNN using the same 20-image dataset. | YOLO11n MAE: 2.40, RMSE: 2.966 | YOLO11n provided the lowest average counting error and fastest inference time. |
+| Milestone 2 | Developed a custom YOLO trolley detection model. | Precision: 91.20%, mAP50: 91.54% | A custom-trained model can identify shopping trolleys in the test dataset. |
+| Milestone 2 | Connected person detection, trolley detection, queue analysis, and waiting time estimation. | Successfully generated an annotated image and sample queue analysis. | Connecting the modules provides the foundation for a complete Lane Radar prototype. |
+| Milestone 2 | Tested a higher trolley detection confidence threshold on a sample image. | One false-positive detection was removed in the tested sample. | A larger evaluation is needed before claiming an overall improvement. |
 
-No model fine-tuning or parameter optimization was performed during this evaluation. Future iterations should investigate confidence thresholds, fine-tuning, and dataset expansion.
+## 6. Limitations and Future Improvements
 
-## 5. Limitations
+Although the current prototype provides a working foundation, several features still need improvement.
 
-The dataset contains only 20 images. Therefore, the results may not generalize to every supermarket environment.
+**Trolley Fullness Classification**
 
-The current implementation estimates the number of visible people. It does not yet estimate shopping basket sizes or actual checkout waiting times.
+The system currently detects shopping trolleys but does not classify them as light, half-filled, or full. This feature could help improve waiting time estimates because customers with more items may take longer at checkout.
 
-Possible sources of error include occlusion, overlapping people, image quality, people appearing small in the image, and differences in manual annotation.
+**Grocery Item Detection**
 
-The evaluation is based on pretrained models without task-specific fine-tuning.
+Initial experiments using a pretrained YOLO11n model were unsuccessful. A more suitable dataset and a model trained specifically for grocery products may be needed.
 
-## 6. Conclusion
+**Waiting Time Accuracy**
 
-YOLO11n provides a promising starting point for Lane Radar. It achieved the lowest MAE and RMSE among the three evaluated models.
+The current waiting time is calculated using an assumed average of 2.5 minutes per person. Future versions should use actual checkout data to make the estimation more realistic.
 
-Further improvements may include a larger dataset, fine-tuning, consistent annotation rules, and checkout-time estimation based on queue length and basket load.
+**User Interface**
 
-## 7. Detailed Error Analysis
+The current prototype runs through the Python terminal. A graphical interface could make it easier for supermarket staff or customers to interact with the system.
 
-The three largest YOLO11n counting errors were examined.
+**Larger Evaluation Dataset**
 
-### Example 1: Boston Public Library Image
-- Actual people: 22
-- Predicted people: 16
-- Absolute error: 6
-- Observation: The model undercounted the people in the image. Possible reasons include overlapping people and occlusion.
+More supermarket images from different environments should be collected to test the reliability of the models under different lighting conditions, camera angles, and queue sizes.
 
-### Example 2: IMG_2209.webp
-- Actual people: 12
-- Predicted people: 6
-- Absolute error: 6
-- Observation: The model undercounted the visible people. The crowded scene may have made person detection difficult.
+## 7. Conclusion
 
-### Example 3: 2ADCGEDSPFFCVKR2KZTFNE3P6M.jpg
-- Actual people: 2
-- Predicted people: 6
-- Absolute error: 4
-- Observation: The model overcounted the people. One possible reason is that checkout staff and customers may have been counted differently during manual annotation.
+During Milestone 1, I compared three pretrained object detection models to identify a suitable model for counting people in supermarket checkout images. YOLO11n was selected because it achieved the lowest MAE and RMSE and the fastest inference time among the evaluated models.
 
-### Error Analysis Conclusion
+During Milestone 2, I developed a working prototype by connecting person detection, custom trolley detection, queue analysis, and waiting time estimation.
 
-YOLO11n showed both undercounting and overcounting. Occlusion, crowded scenes, and inconsistent counting scope may contribute to the errors. A larger dataset and consistent annotation rules could improve evaluation reliability.
+The prototype can process a supermarket image, count detected people and trolleys, classify the queue, estimate a basic waiting time, and generate an annotated output image.
+
+The current implementation is an initial working version rather than a complete supermarket deployment system. Further work is needed to improve waiting time accuracy, integrate trolley fullness classification, evaluate changes using the full test dataset, and develop a user-friendly interface.
+
+Overall, Milestone 2 helped move Lane Radar from individual model experiments towards a connected working prototype.
