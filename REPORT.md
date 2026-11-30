@@ -296,17 +296,33 @@ The output image is saved in:
 
 This demonstrates that the main components are connected and working together in the current prototype.
 
-### 4.7 First Improvement and Iteration
+### 4.7 Confidence Threshold Experiment
 
-One area investigated during Milestone 2 was the confidence threshold used during trolley detection.
+During Milestone 2, I investigated how changing the confidence threshold affects YOLO11n's people-counting performance.
 
-The default confidence threshold was 0.25. A higher threshold of 0.50 was also tested on a sample image to observe its effect on detections.
+The original threshold was 0.25. I tested two additional values, 0.35 and 0.50, using the same 20-image evaluation dataset, the same model, and the CPU device.
 
-In that sample, increasing the threshold removed a false-positive detection. However, this test was limited to an individual image and does not establish that the higher threshold improves overall performance.
+The results are shown below:
 
-A proper before-and-after evaluation on the same test dataset is still needed to measure its effect on precision, recall, and detection accuracy.
+| Metric | Confidence 0.25 | Confidence 0.35 | Confidence 0.50 |
+|---|---:|---:|---:|
+| MAE | 2.40 | 2.55 | 3.65 |
+| RMSE | 3.017 | 3.640 | 5.277 |
+| Exact Match | 15% | 20% | 25% |
+| Within ±1 | 40% | 55% | 35% |
+| Average Inference Time | 0.2792 s | 0.2236 s | 0.2277 s |
 
-Therefore, no overall measured improvement is claimed at this stage.
+The results show that increasing the confidence threshold does not necessarily improve overall counting accuracy.
+
+At 0.50, the model achieved the highest exact-match accuracy of 25%, but its MAE increased to 3.65. This happened because some actual people were missed when their detection confidence was below the selected threshold.
+
+At 0.35, the model achieved the highest Within ±1 accuracy of 55%, compared with 40% at 0.25. Its MAE was slightly higher at 2.55.
+
+Based on the original evaluation priorities, I decided to retain 0.25 as the primary confidence threshold because it produced the lowest MAE and RMSE. However, 0.35 showed a useful improvement in the percentage of images counted within one person of the actual count.
+
+This experiment helped me understand the trade-off between reducing false detections and accidentally missing actual people. It also showed why multiple evaluation metrics are important when selecting model parameters.
+
+The inference times are recorded as individual experiment averages and may vary depending on the system and execution conditions.
 
 ### 4.8 Additional Experiments
 
