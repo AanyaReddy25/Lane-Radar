@@ -27,35 +27,51 @@ def load_model(model_name):
     if model_name not in _models:
 
         if model_name == "yolov8n":
-            _models[model_name] = YOLO("yolov8n.pt")
+            model = YOLO("yolov8n.pt")
+            model.to(DEVICE)
+            _models[model_name] = model
 
         elif model_name == "yolo11n":
-            _models[model_name] = YOLO("yolo11n.pt")
+            model = YOLO("yolo11n.pt")
+            model.to(DEVICE)
+            _models[model_name] = model
 
         elif model_name == "fasterrcnn":
             weights = FasterRCNN_ResNet50_FPN_Weights.DEFAULT
             model = fasterrcnn_resnet50_fpn(weights=weights)
             model.to(DEVICE)
             model.eval()
-
             _models[model_name] = model
 
     return _models[model_name]
 
 
-def predict_people(image_path, model_name="yolo11n", confidence=0.25):
+def predict_people(image_path, model_name="yolo11n",
+                   confidence=0.25, device=DEVICE):
     """
-    Input:
-        image_path: path to an image
-        model_name: yolov8n, yolo11n, or fasterrcnn
-        confidence: detection confidence threshold
+    Predict the number of people in an image.
 
-    Output:
+    Parameters:
+        image_path: Path to the input image.
+        model_name: yolov8n, yolo11n, or fasterrcnn.
+        confidence: Minimum detection confidence.
+        device: cpu or cuda.
+
+    Returns:
         Integer representing the predicted number of people.
     """
 
     if not os.path.exists(image_path):
         raise FileNotFoundError(f"Image not found: {image_path}")
+
+    if not 0 <= confidence <= 1:
+        raise ValueError("Confidence must be between 0 and 1.")
+
+    if device not in ["cpu", "cuda"]:
+        raise ValueError("Device must be 'cpu' or 'cuda'.")
+
+    if device == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA was requested but is not available.")
 
     model = load_model(model_name)
 
@@ -65,6 +81,7 @@ def predict_people(image_path, model_name="yolo11n", confidence=0.25):
             source=image_path,
             classes=[0],
             conf=confidence,
+            device=device,
             verbose=False
         )[0]
 
@@ -75,7 +92,9 @@ def predict_people(image_path, model_name="yolo11n", confidence=0.25):
         image = Image.open(image_path).convert("RGB")
 
         weights = FasterRCNN_ResNet50_FPN_Weights.DEFAULT
-        image_tensor = weights.transforms()(image).to(DEVICE)
+        image_tensor = weights.transforms()(image).to(device)
+
+        model.to(device)
 
         with torch.no_grad():
             prediction = model([image_tensor])[0]
@@ -86,4 +105,3 @@ def predict_people(image_path, model_name="yolo11n", confidence=0.25):
         ).sum().item()
 
         return int(person_count)
-

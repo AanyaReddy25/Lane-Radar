@@ -12,6 +12,10 @@ venv/
 *.pth
 *.onnx
 
+# Include Lane Radar models
+!milestone2/models/trolley_model.pt
+!milestone2/models/trolley_fullness_model_v2.pth
+
 # Dataset files
 *.zip
 datasets/

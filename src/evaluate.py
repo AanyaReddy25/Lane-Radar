@@ -6,10 +6,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from core import predict_people
+from core import predict_people, DEVICE
 
 
 def main():
+
     parser = argparse.ArgumentParser(
         description="Evaluate a Lane Radar people-counting model."
     )
@@ -17,23 +18,41 @@ def main():
     parser.add_argument(
         "--model",
         choices=["yolov8n", "yolo11n", "fasterrcnn"],
-        default="yolo11n",
-        help="Model to evaluate"
+        default="yolo11n"
     )
 
     parser.add_argument(
         "--dataset",
-        default="data/eval_dataset.csv",
-        help="Path to evaluation CSV"
+        default="data/eval_dataset.csv"
     )
 
     parser.add_argument(
         "--image-dir",
-        default="data/eval_images",
-        help="Directory containing evaluation images"
+        default="data/eval_images"
+    )
+
+    parser.add_argument(
+        "--confidence",
+        type=float,
+        default=0.25,
+        help="Detection confidence threshold"
+    )
+
+    parser.add_argument(
+        "--device",
+        choices=["cpu", "cuda"],
+        default=DEVICE
     )
 
     args = parser.parse_args()
+
+    if not 0 <= args.confidence <= 1:
+        raise ValueError("Confidence must be between 0 and 1.")
+
+    if args.device == "cuda":
+        import torch
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA is not available.")
 
     dataset_path = Path(args.dataset)
     image_dir = Path(args.image_dir)
@@ -56,13 +75,12 @@ def main():
     df = df.dropna(subset=["actual_people"]).copy()
 
     if df.empty:
-        raise ValueError(
-            "No ground-truth people counts found in the dataset."
-        )
+        raise ValueError("No ground-truth counts found.")
 
     predictions = []
     inference_times = []
     actual_counts = []
+    image_names = []
 
     for _, row in df.iterrows():
 
@@ -80,7 +98,9 @@ def main():
 
         predicted_count = predict_people(
             str(image_path),
-            model_name=args.model
+            model_name=args.model,
+            confidence=args.confidence,
+            device=args.device
         )
 
         elapsed = time.perf_counter() - start_time
@@ -88,6 +108,7 @@ def main():
         actual_counts.append(actual_count)
         predictions.append(predicted_count)
         inference_times.append(elapsed)
+        image_names.append(str(row["image_path"]))
 
         print(
             f"{image_path.name}: "
@@ -108,7 +129,7 @@ def main():
     average_time = np.mean(inference_times)
 
     results = pd.DataFrame({
-        "image_path": df["image_path"].values,
+        "image_path": image_names,
         "actual_people": actual,
         "predicted_people": predicted,
         "absolute_error": np.abs(errors),
@@ -118,11 +139,18 @@ def main():
     results_dir = Path("results")
     results_dir.mkdir(exist_ok=True)
 
-    output_file = results_dir / f"{args.model}_evaluation.csv"
+    confidence_label = str(args.confidence).replace(".", "")
+
+    output_file = results_dir / (
+        f"{args.model}_conf{confidence_label}_evaluation.csv"
+    )
+
     results.to_csv(output_file, index=False)
 
     print("\n--- Evaluation Summary ---")
     print(f"Model: {args.model}")
+    print(f"Confidence: {args.confidence}")
+    print(f"Device: {args.device}")
     print(f"Images evaluated: {len(actual)}")
     print(f"MAE: {mae:.3f}")
     print(f"RMSE: {rmse:.3f}")
