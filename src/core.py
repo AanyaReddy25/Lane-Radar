@@ -46,19 +46,15 @@ def load_model(model_name):
     return _models[model_name]
 
 
+
 def predict_people(image_path, model_name="yolo11n",
-                   confidence=0.25, device=DEVICE):
+                   confidence=0.25, device=DEVICE,
+                   return_details=False):
     """
     Predict the number of people in an image.
 
-    Parameters:
-        image_path: Path to the input image.
-        model_name: yolov8n, yolo11n, or fasterrcnn.
-        confidence: Minimum detection confidence.
-        device: cpu or cuda.
-
-    Returns:
-        Integer representing the predicted number of people.
+    By default, returns an integer for compatibility with evaluate.py.
+    If return_details=True, returns count, bounding boxes, and annotated image.
     """
 
     if not os.path.exists(image_path):
@@ -85,9 +81,27 @@ def predict_people(image_path, model_name="yolo11n",
             verbose=False
         )[0]
 
-        return len(prediction.boxes)
+        person_count = len(prediction.boxes)
+
+        if return_details:
+            detected_boxes = prediction.boxes.xyxy.cpu().tolist()
+            annotated_image = prediction.plot()
+
+            return {
+                "people_count": person_count,
+                "person_boxes": detected_boxes,
+                "annotated_image": annotated_image
+            }
+
+        return person_count
 
     elif model_name == "fasterrcnn":
+
+        if return_details:
+            raise ValueError(
+                "Detailed results are currently supported only "
+                "for YOLO models."
+            )
 
         image = Image.open(image_path).convert("RGB")
 

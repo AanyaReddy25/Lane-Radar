@@ -33,3 +33,11 @@ data/raw/
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Frontend dependencies and build output
+node_modules/
+dist/
