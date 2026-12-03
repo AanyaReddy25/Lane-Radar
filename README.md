@@ -1,352 +1,169 @@
 # Lane Radar
-
-## Smart Queue Analysis and Checkout Time Estimation
-
-Lane Radar is a computer vision project designed to analyze supermarket checkout queues and estimate customer waiting times using object detection and image classification.
-
-The project initially focused on comparing pretrained object detection models for people counting. It has since been extended into an integrated working prototype that detects people and shopping trolleys, classifies trolley fullness, analyzes queue length, and estimates checkout waiting time from a supermarket image.
-
-## Project Objectives
-
-- Detect people in supermarket checkout images.
-- Detect shopping trolleys using a custom-trained object detection model.
-- Classify shopping trolleys based on their fullness.
-- Analyze queue length and categorize queues.
-- Estimate checkout waiting time using trolley fullness.
-- Evaluate and compare different computer vision models.
-
-## Models Evaluated
-
-The initial model comparison included:
-
-- YOLOv8n
-- YOLO11n
-- Faster R-CNN ResNet50 FPN
-
-For the working prototype, the following models are used:
-
-- **YOLO11n:** Pretrained model used for person detection.
-- **Custom YOLO Model:** Trained to detect shopping trolleys.
-- **ResNet18:** Trained to classify trolley fullness into three categories.
-
-## Initial Model Evaluation Results
-
-The initial evaluation compared three pretrained object detection models using a dataset of 20 supermarket checkout images.
-
-| Model | MAE | RMSE | Exact Match (%) | Within ±1 (%) |
-|---|---:|---:|---:|---:|
-| YOLOv8n | 2.60 | 3.421 | 20.0 | 45.0 |
-| YOLO11n | 2.40 | 2.966 | 15.0 | 30.0 |
-| Faster R-CNN ResNet50 FPN | 7.45 | 9.521 | 5.0 | 20.0 |
-
-YOLO11n achieved the lowest MAE and RMSE among the evaluated models.
-
-## Dataset
-
-The project uses separate datasets for people counting evaluation, trolley detection, and trolley fullness classification.
-
-### People Counting Evaluation Dataset
-
-- 20 supermarket checkout images.
-- Manually assigned ground-truth people counts.
-- Stored in `data/eval_images/` and documented in `data/eval_dataset.csv`.
-
-### Trolley Detection Dataset
-
-A separate trolley dataset was used to train and evaluate the custom YOLO model.
-
-### Trolley Fullness Dataset
-
-A manually labelled dataset of 100 trolley images was prepared for the ResNet18 fullness classifier.
-
-The three classes are:
-
-- Full
-- Half-filled
-- Light
-
-The dataset was divided into:
-
-| Dataset Split | Number of Images |
-|---|---:|
-| Training | 70 |
-| Validation | 15 |
-| Testing | 15 |
-| **Total** | **100** |
-
-The dataset labels are available in `data/trolley_fullness/fullness_labels.csv`, and the prepared images are stored in `data/trolley_fullness/prepared_dataset/`.
-
-## Milestone 2 – Integrated Working Prototype
-
-The second milestone focused on connecting the individual models and developing a complete image-based queue analysis pipeline.
-
-### Features Implemented
-
-**1. Person Detection**
-
-YOLO11n detects people in the uploaded supermarket image and provides the person count.
-
-**2. Trolley Detection**
-
-A custom-trained YOLO model identifies shopping trolleys and draws bounding boxes around the detected objects.
-
-**3. Trolley Fullness Classification**
-
-A ResNet18 image classification model predicts the fullness of each detected trolley.
-
-Each trolley is classified into one of three categories:
-
-- Light
-- Half-filled
-- Full
-
-The model also provides a confidence score for each prediction.
-
-**4. Queue Analysis**
-
-The detected people are used to calculate the queue length.
-
-The queue is categorized as:
-
-- No Queue: 0 people
-- Short Queue: 1–3 people
-- Medium Queue: 4–6 people
-- Long Queue: More than 6 people
-
-**5. Checkout Time Estimation**
-
-The system estimates waiting time based on trolley fullness.
-
-The current assumed checkout times are:
-
-| Trolley Category | Estimated Checkout Time |
-|---|---:|
-| Light | 1.75 minutes |
-| Half-filled | 4.5 minutes |
-| Full | 8 minutes |
-
-For people without an associated detected trolley, the system uses the Light category time of 1.75 minutes as a fallback.
-
-The final estimate is calculated by adding the estimated checkout times of the detected trolleys and the fallback time for the remaining people.
-
-These values are assumptions used by the prototype and have not yet been validated against actual checkout timestamps.
-
-**6. Image Annotation and Output**
-
-The system draws bounding boxes around detected people and trolleys. Trolley boxes are labelled with their predicted fullness category and confidence score.
-
-The annotated image is saved in:
-
-`milestone2/results/lane_radar_result.jpg`
-
-The terminal also displays the detection results, queue category, trolley fullness breakdown, and estimated waiting time.
-
-## Model Development and Evaluation
-
-### Custom Trolley Detection Model
-
-The custom YOLO trolley detection model was trained using a separate trolley dataset.
-
-Test evaluation results:
-
-- Precision: 91.20%
-- Recall: 82.14%
-- mAP50: 91.54%
-- mAP50-95: 71.92%
-- Inference time: 5.5 ms per image
-
-### Trolley Fullness Classification Model
-
-A ResNet18 model was trained using the manually labelled 100-image trolley dataset.
-
-The V2 model achieved:
-
-- Test Accuracy: 93.33%
-- Best Validation Accuracy: 73.33%
-
-The test set contained only 15 images, so these results are preliminary and should not be considered representative of performance across all supermarket environments.
+## Smart Queue and Checkout Time Estimation
+
+Lane Radar is a computer vision-based application that analyzes supermarket checkout images to estimate queue length and approximate checkout waiting time. It combines person detection, trolley detection, trolley fullness classification, and a user correction feature through a web dashboard.
+
+## Features
+
+- Detects people using YOLO11n.
+- Detects shopping trolleys using a custom-trained YOLO model.
+- Classifies trolley fullness using ResNet18 into Light, Half-filled, and Full.
+- Analyzes queue length and category.
+- Estimates checkout waiting time using trolley fullness assumptions.
+- Displays annotated images and analysis results through a React dashboard.
+- Allows users to correct detected counts and recalculate waiting time.
+- Validates uploaded images and handles invalid input.
 
 ## Technologies Used
 
-- Python
-- PyTorch
-- Ultralytics YOLO
-- YOLO11n
-- ResNet18
-- OpenCV
-- Pandas
-- NumPy
-- Torchvision
-- Google Colab
-- Visual Studio Code
+**Frontend:** React, Vite, JavaScript, CSS
+
+**Backend:** Python, FastAPI, Uvicorn
+
+**Computer Vision and Machine Learning:** YOLO11n, Ultralytics YOLO, ResNet18, PyTorch, OpenCV
+
+**Evaluation and Data Processing:** Pandas, NumPy, scikit-learn
+
+## System Architecture
+
+The React frontend accepts an image and sends it to the FastAPI backend. The backend validates the image and runs the person detection, trolley detection, and fullness classification components. Their outputs are passed to the queue analysis and waiting-time estimation modules. The results and annotated image are returned to the dashboard.
+
+Users can manually correct the detected counts, after which the backend recalculates the waiting-time estimate.
 
 ## Repository Structure
 
 ```text
 Lane-Radar/
-├── data/
-│   ├── eval_dataset.csv
-│   ├── eval_images/
-│   ├── compressed_images/
-│   └── trolley_fullness/
-│       ├── fullness_labels.csv
-│       └── prepared_dataset/
-│           ├── train/
-│           ├── val/
-│           └── test/
+├── api/
+│   └── main.py
+├── frontend/
+│   └── lane-radar/
+│       ├── src/
+│       │   ├── components/
+│       │   ├── services/
+│       │   ├── App.jsx
+│       │   └── styles.css
+│       ├── package.json
+│       └── README.md
 ├── milestone2/
-│   ├── experiments/
 │   ├── models/
-│   │   ├── trolley_model.pt
-│   │   └── trolley_fullness_model_v2.pth
-│   ├── results/
-│   │   └── fullness_v2/
-│   ├── main.py
 │   ├── person_detection.py
 │   ├── trolley_detection.py
 │   ├── queue_analysis.py
 │   └── time_estimation.py
-├── results/
 ├── src/
 │   ├── core.py
 │   └── evaluate.py
-├── lane_radar.ipynb
-├── train_fullness.py
-├── predict_fullness.py
-├── test_fullness_integration.py
-├── labeling_app.py
+├── data/
+├── results/
+├── ai-evidence/
 ├── requirements.txt
 ├── README.md
-├── REPORT.md
-└── LICENSE
+└── REPORT.md
 ```
 
 ## Installation
 
-Clone the repository:
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/AanyaReddy25/Lane-Radar.git
-```
-
-Open the project folder:
-
-```bash
 cd Lane-Radar
 ```
 
-Install the required dependencies:
+### 2. Set up the Python backend
+
+```bash
+python -m venv venv
+```
+
+Activate the environment on Windows:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Install dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-The trained model files must be available in `milestone2/models/` before running the integrated prototype.
+### 3. Set up the frontend
 
-## Running the Integrated Prototype
-
-Run the following command from the project root directory:
+Open another terminal:
 
 ```bash
-python -m milestone2.main
+cd frontend/lane-radar
+npm install
 ```
 
-When prompted, enter the path to a supermarket checkout image.
+If the frontend requires environment configuration, copy `.env.example` to `.env` and configure the appropriate backend URL.
 
-The system will:
+## Running the Application
 
-1. Load the detection and classification models.
-2. Detect people in the image.
-3. Detect shopping trolleys.
-4. Classify trolley fullness.
-5. Analyze the queue.
-6. Estimate checkout waiting time.
-7. Generate and save an annotated output image.
+### Start the backend
 
-## Training the Trolley Fullness Classifier
-
-To train the ResNet18 trolley fullness classification model, run:
+From the repository root:
 
 ```bash
-python train_fullness.py
+python -m uvicorn api.main:app --reload
 ```
 
-To test predictions using the trained model, run:
+Backend:
+`http://127.0.0.1:8000`
+
+API documentation:
+`http://127.0.0.1:8000/docs`
+
+### Start the frontend
+
+In a separate terminal:
 
 ```bash
-python predict_fullness.py
+cd frontend/lane-radar
+npm run dev
 ```
 
-The dataset is organized into training, validation, and testing folders under `data/trolley_fullness/prepared_dataset/`.
+Frontend:
+`http://localhost:5173`
 
-## Running the Initial Evaluation
+Keep both terminals running while using the application.
 
-The evaluation script supports three pretrained object detection models.
+## Model Evaluation
 
-YOLO11n:
+The person detection models were evaluated using a 20-image supermarket checkout dataset.
+
+| Model | MAE | RMSE | Exact Match | Within ±1 |
+|---|---:|---:|---:|---:|
+| YOLOv8n | 2.60 | 3.421 | 20% | 45% |
+| YOLO11n | 2.40 | 2.966 | 15% | 30% |
+| Faster R-CNN ResNet50 FPN | 7.45 | 9.521 | 5% | 20% |
+
+YOLO11n was selected for the prototype based on its lower MAE and RMSE and its inference speed.
+
+The latest evaluation run for YOLO11n at confidence 0.25 recorded an MAE of 2.40, RMSE of 3.017, exact match of 15%, within ±1 accuracy of 40%, and average inference time of 0.1929 seconds.
+
+The difference between evaluation runs should be considered when interpreting performance.
+
+## Running the Evaluation
+
+From the repository root:
 
 ```bash
-python src/evaluate.py --model yolo11n
+python .\src\evaluate.py --model yolo11n --confidence 0.25 --device cpu
 ```
 
-YOLOv8n:
+The evaluation script uses the same core person-detection function as the application and saves the results in the `results/` directory.
 
-```bash
-python src/evaluate.py --model yolov8n
-```
+## Limitations
 
-Faster R-CNN:
+- The person-count evaluation dataset is relatively small.
+- Background shoppers and checkout staff may be counted.
+- Multiple checkout lanes are not yet independently separated.
+- People are not individually associated with specific trolleys.
+- The application currently analyzes uploaded images rather than continuous live camera footage.
 
-```bash
-python src/evaluate.py --model fasterrcnn
-```
+## Project Documentation
 
-Evaluation results are saved in the `results/` directory.
-
-## Evaluation Metrics
-
-The project uses the following metrics:
-
-- Mean Absolute Error (MAE)
-- Root Mean Squared Error (RMSE)
-- Exact Match Accuracy
-- Within ±1 Accuracy
-- Precision
-- Recall
-- mAP50
-- mAP50-95
-- Classification Accuracy
-- Average Inference Time
-
-## Current Limitations
-
-- The current prototype works with uploaded images and does not support live video surveillance.
-- Person detection currently counts all detected people in the image, including background shoppers and cashiers.
-- Multiple checkout lanes in the same image may be combined into one queue.
-- Some shopping trolleys may be missed due to occlusion, viewing angle, or image quality.
-- Trolley fullness predictions can be affected by perspective and partially hidden items.
-- The system does not yet associate each detected person with a specific trolley.
-- Checkout times are based on assumed values and have not been validated using real checkout timestamps.
-- The fullness classification dataset is relatively small, so further testing is required.
-
-## Future Improvements
-
-- Implement Region of Interest (ROI)-based queue detection to focus on actual checkout waiting areas.
-- Improve person-to-trolley association.
-- Expand the trolley fullness dataset with more varied images.
-- Improve detection in crowded and partially occluded scenes.
-- Validate waiting-time estimates using actual checkout data.
-- Develop a user-friendly interface for image upload and result visualization.
-- Explore video-based analysis as a possible future extension.
-
-## Milestone 2 Status
-
-The current version of Lane Radar provides an integrated image-based prototype combining person detection, custom trolley detection, trolley fullness classification, queue analysis, and checkout time estimation.
-
-The project has progressed from evaluating pretrained object detection models to building a connected system that analyzes supermarket checkout images and generates an estimated waiting time.
-
-Further improvements will focus on more accurate queue identification, better person-to-trolley association, and validation of the estimated checkout times.
-
-## Report
-
-Detailed methodology, model development, evaluation results, implementation details, limitations, and error analysis are available in `REPORT.md`.
+Refer to `REPORT.md` for the problem motivation, approach, alternatives, architecture, evaluation results, limitations, and reflection.
